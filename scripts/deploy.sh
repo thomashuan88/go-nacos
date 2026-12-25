@@ -79,10 +79,14 @@ deploy_monitoring() {
 
 deploy_api() {
   require_db_password
-  log "Deploying user-api (Helm chart + Nacos config publish hook Job)..."
+  local image_repo="${APP_IMAGE%:*}"
+  local image_tag="${APP_IMAGE##*:}"
+  log "Deploying user-api ${image_repo}:${image_tag} (Helm chart + Nacos config publish hook Job)..."
   helm upgrade --install user-api charts/user-api -n user-api --create-namespace \
     -f deploy/values/user-api.yaml \
     --set-string "config.database.password=${DB_PASSWORD}" \
+    --set "image.repository=${image_repo}" \
+    --set "image.tag=${image_tag}" \
     --timeout 5m
   kubectl -n user-api rollout status deploy/user-api --timeout=300s
 }

@@ -32,6 +32,8 @@ host machine (Docker)                        minikube (Kubernetes)
 - `python3` (used by the smoke-test JSON checks) and Go (only for `make test-go`)
 - Internet access for images (`nacos/nacos-server:v2.5.5`, `user-api:1.0.0` is loaded locally,
   Prometheus/Grafana images, `curlimages/curl`)
+- Jenkins running in Docker at `http://localhost:8081` for the CI/CD pipeline (see
+  [`docs/CI-CD.md`](docs/CI-CD.md))
 
 Secrets: tracked files only contain placeholders (`change-me` / `__DB_PASSWORD__`). Copy
 `.env.example` to `.env` (gitignored) and set `DB_PASSWORD` to the real PostgreSQL password.
@@ -118,11 +120,33 @@ kube-prometheus-stack Grafana sidecar configured with `searchNamespace: ALL`).
 │   └── nacos-config/user-api.yaml  reference copy of the Nacos config (password placeholder)
 ├── scripts/                     deploy.sh, smoke-test.sh, traffic.sh, toggle-readonly.sh, check-resources.sh
 ├── sql/init.sql                 database, table and seed data
+├── Jenkinsfile                  CI/CD pipeline: test -> build image -> Helm deploy -> smoke test
+├── ci/jenkins/
+│   ├── Dockerfile               Jenkins image with Go, Docker CLI/buildx, kubectl, Helm, minikube
+│   ├── init.groovy.d/           startup hook: creates db-password credential + pipeline job
+│   └── job-config.xml           Pipeline-from-SCM job definition (go-nacos-cicd)
 ├── docs/IMPLEMENTATION-GUIDE.md verified approach, pitfalls, runbook
 ├── docs/RESOURCE-CAPACITY-CHECK.md how to check node CPU/memory/disk capacity
+├── docs/CI-CD.md                Jenkins pipeline setup, triggers and troubleshooting
 ├── docs/SECRET-MASKING-RECORD.md  password masking + git history scrub + rotation steps
 └── Makefile
 ```
+
+## CI/CD with Jenkins
+
+Jenkins (Docker, `http://localhost:8081`) runs the pipeline in [`Jenkinsfile`](Jenkinsfile):
+
+1. **Test** – `go vet ./...` and `go test ./...` in `app/`.
+2. **Build image** – `docker build` with an immutable tag `user-api:1.0.<BUILD_NUMBER>` and
+   `minikube image load`.
+3. **Deploy** (only `main`) – `scripts/deploy.sh api` via Helm with the new image tag and the
+   `db-password` Jenkins credential injected into the Nacos config publish hook.
+4. **Smoke test** (only `main`) – `scripts/smoke-test.sh`.
+
+The pipeline job **go-nacos-cicd** and the `db-password` credential are provisioned automatically by
+`ci/jenkins/init.groovy.d/01-bootstrap.groovy`; the Jenkins container runs the custom toolchain
+image from `ci/jenkins/Dockerfile` with host networking, the host Docker socket and the minikube /
+kubeconfig mounts. Full setup, triggers and troubleshooting: [`docs/CI-CD.md`](docs/CI-CD.md).
 
 ## How Nacos is used
 
