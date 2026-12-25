@@ -18,7 +18,23 @@ APP_IMAGE="${APP_IMAGE:-user-api:1.0.0}"
 APP_VERSION="${APP_VERSION:-1.0.0}"
 PG_CONTAINER="${PG_CONTAINER:-postgres}"
 
+# Local secrets live in the gitignored .env file (see .env.example).
+if [ -f "$ROOT_DIR/.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$ROOT_DIR/.env"
+  set +a
+fi
+DB_PASSWORD="${DB_PASSWORD:-}"
+
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+
+require_db_password() {
+  if [ -z "${DB_PASSWORD:-}" ] || [ "$DB_PASSWORD" = "change-me" ]; then
+    echo "ERROR: DB_PASSWORD is not set. Copy .env.example to .env and set DB_PASSWORD (it is gitignored)." >&2
+    exit 1
+  fi
+}
 
 db_init() {
   log "Creating userdb database, schema and seed data in Docker Postgres (${PG_CONTAINER})..."
@@ -62,9 +78,12 @@ deploy_monitoring() {
 }
 
 deploy_api() {
+  require_db_password
   log "Deploying user-api (Helm chart + Nacos config publish hook Job)..."
   helm upgrade --install user-api charts/user-api -n user-api --create-namespace \
-    -f deploy/values/user-api.yaml --timeout 5m
+    -f deploy/values/user-api.yaml \
+    --set-string "config.database.password=${DB_PASSWORD}" \
+    --timeout 5m
   kubectl -n user-api rollout status deploy/user-api --timeout=300s
 }
 
@@ -88,6 +107,7 @@ URLS
 
 case "${1:-all}" in
   all)
+    require_db_password
     db_init
     build_image
     deploy_nacos

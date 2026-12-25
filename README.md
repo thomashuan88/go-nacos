@@ -33,18 +33,24 @@ host machine (Docker)                        minikube (Kubernetes)
 - Internet access for images (`nacos/nacos-server:v2.5.5`, `user-api:1.0.0` is loaded locally,
   Prometheus/Grafana images, `curlimages/curl`)
 
+Secrets: tracked files only contain placeholders (`change-me` / `__DB_PASSWORD__`). Copy
+`.env.example` to `.env` (gitignored) and set `DB_PASSWORD` to the real PostgreSQL password.
+`scripts/deploy.sh` loads `.env` automatically and injects it at deploy time via
+`--set-string config.database.password="$DB_PASSWORD"`.
+
 PostgreSQL connection expected by the demo:
 
 | Setting | Value |
 |---|---|
 | Host (from host) | `localhost:5432` |
 | Host (from pods) | `host.minikube.internal:5432` (resolves to the host gateway) |
-| User / password | `postgres` / `change-me` |
+| User / password | `postgres` / `$DB_PASSWORD` (from gitignored `.env`) |
 | Database | `userdb` (created by `sql/init.sql`) |
 
 ## Quick start
 
 ```bash
+cp .env.example .env   # then edit DB_PASSWORD=... (the .env file is gitignored)
 make deploy      # DB init + build/load image + Nacos + monitoring + user-api
 make smoke       # end-to-end checks (API CRUD, Nacos config & discovery, Prometheus, Grafana)
 make traffic     # optional: generate load so the Grafana dashboard has data
@@ -59,9 +65,9 @@ make urls        # print access URLs
    embedded storage) with `deploy/values/nacos.yaml` into namespace `nacos`.
 4. `scripts/deploy.sh monitoring` – installs `kube-prometheus-stack` with
    `deploy/values/monitoring.yaml` into namespace `monitoring`.
-5. `scripts/deploy.sh api` – installs `charts/user-api` with `deploy/values/user-api.yaml` into
-   namespace `user-api`. A Helm pre-install/pre-upgrade hook Job publishes `user-api.yaml` to Nacos
-   before the API pods start.
+5. `scripts/deploy.sh api` – installs `charts/user-api` with `deploy/values/user-api.yaml` and
+   `--set-string config.database.password="$DB_PASSWORD"` into namespace `user-api`. A Helm
+   pre-install/pre-upgrade hook Job publishes `user-api.yaml` to Nacos before the API pods start.
 
 Individual steps can be re-run, e.g. `make deploy-api` after changing values or config.
 
@@ -108,8 +114,8 @@ kube-prometheus-stack Grafana sidecar configured with `searchNamespace: ALL`).
 │   ├── values/nacos.yaml        Nacos release values
 │   ├── values/monitoring.yaml   kube-prometheus-stack values
 │   ├── values/user-api.yaml     API release values (incl. the config published to Nacos)
-│   └── nacos-config/user-api.yaml  reference copy of the Nacos config document
-├── scripts/                     deploy.sh, smoke-test.sh, traffic.sh
+│   └── nacos-config/user-api.yaml  reference copy of the Nacos config (password placeholder)
+├── scripts/                     deploy.sh, smoke-test.sh, traffic.sh, toggle-readonly.sh, check-resources.sh
 ├── sql/init.sql                 database, table and seed data
 ├── docs/IMPLEMENTATION-GUIDE.md verified approach, pitfalls, runbook
 ├── docs/RESOURCE-CAPACITY-CHECK.md how to check node CPU/memory/disk capacity
@@ -131,8 +137,8 @@ variables set by the Helm chart. Everything else is read from Nacos at startup b
 The ConfigMap `user-api-nacos-config` holds the config template rendered from
 `deploy/values/user-api.yaml` (`config:` block). The Helm hook Job
 `user-api-nacos-config` waits for Nacos, substitutes `__DB_PASSWORD__` from the Secret
-`user-api-db` at runtime, and POSTs the document to
-`/nacos/v1/cs/configs`. You can view it in the Nacos console (**Configuration Management →
+`user-api-db` (populated from `DB_PASSWORD` in the gitignored `.env` at deploy time), and POSTs
+the document to `/nacos/v1/cs/configs`. You can view it in the Nacos console (**Configuration Management →
 Configuration**) or with:
 
 ```bash
@@ -145,19 +151,13 @@ return `503 {"error":"service is in read-only mode ..."}`, without restarting po
 `server` or `database` are logged as requiring a restart.
 
 ```bash
-# toggle read-only through the Nacos Open API, then restore it
-sed 's/read_only: false/read_only: true/' deploy/nacos-config/user-api.yaml > /tmp/ro.yaml
-curl -X POST "http://$(minikube ip):30000/nacos/v1/cs/configs" \
-  --data-urlencode dataId=user-api.yaml --data-urlencode group=DEFAULT_GROUP \
-  --data-urlencode type=yaml --data-urlencode content@/tmp/ro.yaml
+# toggle features.read_only through Nacos (preserves all other config, incl. the password)
+./scripts/toggle-readonly.sh true
 
 curl -X POST http://$(minikube ip):30080/api/v1/users -H 'Content-Type: application/json' \
   -d '{"username":"test1","email":"t1@example.com","full_name":"Test"}'   # -> 503
 
-# restore the original config (from the reference file)
-curl -X POST "http://$(minikube ip):30000/nacos/v1/cs/configs" \
-  --data-urlencode dataId=user-api.yaml --data-urlencode group=DEFAULT_GROUP \
-  --data-urlencode type=yaml --data-urlencode content@deploy/nacos-config/user-api.yaml
+./scripts/toggle-readonly.sh false
 ```
 
 ### 2. Service discovery (naming)

@@ -39,6 +39,9 @@ config:
     host: host.minikube.internal
     port: 5432
     user: postgres
+    # Placeholder only — the real password comes from the gitignored .env file
+    # (DB_PASSWORD) and is passed by scripts/deploy.sh as:
+    #   --set-string config.database.password="$DB_PASSWORD"
     password: "change-me"
     name: userdb
     sslmode: disable

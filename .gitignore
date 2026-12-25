@@ -6,3 +6,9 @@ app/user-api
 # Local Helm / temp files
 *.tgz
 .DS_Store
+
+# Local secrets — never commit (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+deploy/values/*.local.yaml

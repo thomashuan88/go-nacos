@@ -17,7 +17,7 @@ optional/production note.
 | Cluster | minikube, 2 nodes (`minikube`, `minikube-m02`), Kubernetes v1.37.0, containerd runtime, host IP `192.168.49.2` |
 | Nacos | release `nacos` in ns `nacos`, chart `nacos-1.3.0` (vendored official nacos-k8s chart), image **`nacos/nacos-server:v2.5.5`**, standalone + embedded storage, NodePort **30000** |
 | Go API | release `user-api` in ns `user-api`, chart `user-api-1.0.0`, image `user-api:1.0.0` (loaded into both minikube nodes), 2 replicas, NodePort **30080** |
-| PostgreSQL | Docker container `postgres` on the host (`0.0.0.0:5432`), user `postgres` / password `change-me`, database `userdb`, table `users` with 5 seed rows |
+| PostgreSQL | Docker container `postgres` on the host (`0.0.0.0:5432`), user `postgres` / password from gitignored `.env` (`DB_PASSWORD`), database `userdb`, table `users` with 5 seed rows |
 | Monitoring | release `monitoring` in ns `monitoring`, `kube-prometheus-stack-96.9.5` (Prometheus Operator v0.96.0, Prometheus 3.17, Grafana 13.4.1-distroless), Prometheus NodePort **30090**, Grafana NodePort **30300** (`admin` / `admin123`) |
 | Tooling | Helm v4.1.1, kubectl, Docker, Go 1.27.5 (`/usr/lib/golang/bin/go`), python3 |
 | App deps | `pgx/v5 v5.14.0`, `nacos-sdk-go/v2 v2.3.6`, `prometheus/client_golang v1.25.0`, `yaml.v3 v3.0.1`; `go.mod` directive `go 1.26.0` |
@@ -45,11 +45,16 @@ host (Docker)                              minikube
 
 ## 2. Golden path (exact order)
 
-Prerequisites: minikube running, `helm`, `kubectl`, `docker`, the `postgres` container running
-with password `change-me`, and internet access for image pulls.
+Prerequisites: minikube running, `helm`, `kubectl`, `docker`, the `postgres` container running,
+and internet access for image pulls.
 
 ```bash
 cd /home/thomas/projects/golang/go-nacos
+
+# 0. Secrets: track only placeholders; real credentials live in gitignored .env
+cp .env.example .env          # then set DB_PASSWORD=<postgres password>
+# scripts/deploy.sh loads .env automatically and passes to Helm:
+#   --set-string config.database.password="$DB_PASSWORD"
 
 # 1. Database: create userdb, users table, 5 seed rows (idempotent)
 ./scripts/deploy.sh db
@@ -74,7 +79,8 @@ cd /home/thomas/projects/golang/go-nacos
 # 5. Deploy the API: the pre-install hook Job publishes config to Nacos, then pods start
 ./scripts/deploy.sh api
 # helm upgrade --install user-api charts/user-api -n user-api --create-namespace \
-#   -f deploy/values/user-api.yaml --timeout 5m
+#   -f deploy/values/user-api.yaml \
+#   --set-string config.database.password="$DB_PASSWORD" --timeout 5m
 
 # 6. Verify end to end
 ./scripts/smoke-test.sh        # API CRUD, metrics, Nacos config/discovery, Prometheus, Grafana
@@ -123,9 +129,13 @@ config (the Job itself also waits up to 3 minutes for Nacos readiness).
   open. This works because the Postgres container publishes `0.0.0.0:5432` on the host.
 - The host alias only exists inside minikube, so local runs of the API use `127.0.0.1:5432`
   (tested with a temporary `user-api-local.yaml` dataId in Nacos).
-- Keep DB credentials out of the ConfigMap that renders the Nacos config: the chart creates the
-  Secret `user-api-db` and the hook Job substitutes `__DB_PASSWORD__` with `sed` at runtime.
-  (For special characters in passwords, extend the substitution; `change-me` is safe.)
+- **Secrets handling**: tracked files only ever contain the placeholders `change-me` /
+  `__DB_PASSWORD__`. The real PostgreSQL password is stored in the gitignored `.env`
+  (`DB_PASSWORD`, see `.env.example`); `scripts/deploy.sh` loads `.env` and passes it to Helm with
+  `--set-string config.database.password="$DB_PASSWORD"`, which populates the Secret
+  `user-api-db`. The hook Job substitutes `__DB_PASSWORD__` with `sed` at runtime.
+  `git grep` must never find the real password. (For special characters in passwords, extend the
+  substitution; keep the real value only in `.env`.)
 
 ### 3.3 Go API
 
@@ -360,18 +370,12 @@ docker exec postgres psql -U postgres -d userdb -c 'select id, username, email, 
 Demo of dynamic config (hot reload, no restart):
 
 ```bash
-IP=$(minikube ip)
-sed 's/read_only: false/read_only: true/' deploy/nacos-config/user-api.yaml > /tmp/ro.yaml
-curl -s -X POST "http://$IP:30000/nacos/v1/cs/configs" \
-  --data-urlencode dataId=user-api.yaml --data-urlencode group=DEFAULT_GROUP \
-  --data-urlencode type=yaml --data-urlencode content@/tmp/ro.yaml
+# Toggle via Nacos API; the script preserves every other value (including the DB password)
+./scripts/toggle-readonly.sh true
 sleep 4
-curl -s -X POST http://$IP:30080/api/v1/users -H 'Content-Type: application/json' \
+curl -s -X POST http://$(minikube ip):30080/api/v1/users -H 'Content-Type: application/json' \
   -d '{"username":"test1","email":"t1@example.com","full_name":"Test"}'   # -> 503
-# restore
-curl -s -X POST "http://$IP:30000/nacos/v1/cs/configs" \
-  --data-urlencode dataId=user-api.yaml --data-urlencode group=DEFAULT_GROUP \
-  --data-urlencode type=yaml --data-urlencode content@deploy/nacos-config/user-api.yaml
+./scripts/toggle-readonly.sh false
 ```
 
 ---
@@ -379,7 +383,7 @@ curl -s -X POST "http://$IP:30000/nacos/v1/cs/configs" \
 ## 6. Common change workflows
 
 **Change app config (permanent):** edit the `config:` block in `deploy/values/user-api.yaml`
-(and optionally the reference `deploy/nacos-config/user-api.yaml`), then `make deploy-api`.
+(keep `password` as a placeholder; the real value comes from `.env`), then `make deploy-api`.
 The pre-upgrade hook Job republishes Nacos; the Deployment checksum triggers a rollout only if
 the rendered ConfigMap template changed.
 
@@ -432,18 +436,21 @@ make smoke
 ```
 .
 ├── README.md                          User-facing overview, API docs, monitoring, troubleshooting
+├── .env.example                       Template for local secrets; .env itself is gitignored
 ├── docs/IMPLEMENTATION-GUIDE.md       This file: verified approach + pitfalls + runbook
 ├── Makefile                           make deploy / urls / test-go / smoke / traffic / clean
 ├── sql/init.sql                       DB, users table, seed rows (idempotent)
 ├── scripts/
-│   ├── deploy.sh                      db | image | nacos | monitoring | api | urls | all
+│   ├── deploy.sh                      db | image | nacos | monitoring | api | urls | all (loads .env)
 │   ├── smoke-test.sh                  End-to-end verification incl. Prometheus + Grafana APIs
-│   └── traffic.sh                     Curl loop for dashboard data
+│   ├── traffic.sh                     Curl loop for dashboard data
+│   ├── toggle-readonly.sh             Toggle features.read_only in Nacos config safely
+│   └── check-resources.sh             Node CPU/memory/disk capacity check
 ├── deploy/
 │   ├── values/nacos.yaml              Nacos v2.5.5, standalone, embedded, NodePort 30000, JVM opts
 │   ├── values/monitoring.yaml         kube-prometheus-stack values (NodePorts, selectors, Grafana 1Gi)
 │   ├── values/user-api.yaml           API release values incl. config published to Nacos
-│   └── nacos-config/user-api.yaml     Human-readable reference copy of the Nacos config
+│   └── nacos-config/user-api.yaml     Reference copy of the Nacos config (password placeholder)
 ├── charts/nacos/                      Vendored official nacos-k8s chart (v1.3.0)
 ├── charts/user-api/
 │   ├── Chart.yaml, values.yaml
@@ -477,8 +484,10 @@ make smoke
 - Nacos: external DB (MySQL), persistence/PVC, enable auth (`nacos.auth.enabled=true`, strong
   `NACOS_AUTH_TOKEN`/identity), TLS, 3-node cluster mode; then pass `nacos.username`/`password`
   in `deploy/values/user-api.yaml` (both the app and the config Job already support it).
-- Secrets: move `config.database.password` to an external secret manager (External Secrets/Vault)
-  instead of Helm values; use TLS/`sslmode=require` for Postgres.
+- Secrets: keep the password out of git as done here (gitignored `.env`), and for production move
+  it to an external secret manager (External Secrets/Vault) instead of Helm values; use
+  TLS/`sslmode=require` for Postgres. If a password was ever committed/pushed, rotate it and
+  rewrite git history before force-pushing.
 - Monitoring: enable Alertmanager + routing for the PrometheusRules; persistent volumes for
   Prometheus/Grafana; ServiceMonitor/PrometheusRule namespace selectors can be narrowed once the
   release labels are final.

@@ -15,7 +15,7 @@ database:
   host: host.minikube.internal
   port: 5432
   user: postgres
-  password: "change-me"
+  password: "__DB_PASSWORD__"  # injected at deploy time from .env (DB_PASSWORD)
   name: userdb
   sslmode: disable
   max_conns: 10

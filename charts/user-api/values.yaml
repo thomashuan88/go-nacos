@@ -107,6 +107,10 @@ config:
     host: host.minikube.internal
     port: 5432
     user: postgres
+    # Placeholder only. The real password is injected at deploy time from the
+    # gitignored .env via scripts/deploy.sh:
+    #   --set-string config.database.password="$DB_PASSWORD"
+    # Never commit real credentials.
     password: "change-me"
     name: userdb
     sslmode: disable
