@@ -12,8 +12,18 @@ pass() { printf '  \033[32mPASS\033[0m %s\n' "$*"; }
 fail() { printf '  \033[31mFAIL\033[0m %s\n' "$*" >&2; exit 1; }
 
 echo "== API health =="
-curl -fsS -m 5 "${API}/healthz" >/dev/null && pass "GET /healthz" || fail "healthz"
-curl -fsS -m 5 "${API}/readyz" | grep -q '"ready"' && pass "GET /readyz (database reachable)" || fail "readyz"
+# After a rolling update, give kube-proxy/NodePort a moment to converge on the new pods.
+ready=0
+for _ in $(seq 1 30); do
+  if curl -fsS -m 5 "${API}/healthz" >/dev/null 2>&1 \
+      && curl -fsS -m 5 "${API}/readyz" 2>/dev/null | grep -q '"ready"'; then
+    ready=1
+    break
+  fi
+  sleep 2
+done
+[ "$ready" = "1" ] && pass "GET /healthz" || fail "healthz"
+pass "GET /readyz (database reachable)"
 
 echo "== API CRUD =="
 curl -fsS -m 5 "${API}/api/v1/users" | python3 -c 'import sys,json; d=json.load(sys.stdin); assert d["total"] >= 5 and any(u["username"]=="alice" for u in d["items"]); print("  PASS GET /api/v1/users ->", d["total"], "users")'
