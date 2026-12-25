@@ -80,6 +80,9 @@ Grafana automatically loads the dashboard **“User API — Go / Nacos / Postgre
 (ConfigMap `user-api-grafana-dashboard`, label `grafana_dashboard=1`, picked up by the
 kube-prometheus-stack Grafana sidecar configured with `searchNamespace: ALL`).
 
+> Full implementation record, verified decisions, exact command order and every pitfall fixed
+> during the build: [`docs/IMPLEMENTATION-GUIDE.md`](docs/IMPLEMENTATION-GUIDE.md).
+
 ## Repository layout
 
 ```
@@ -106,6 +109,7 @@ kube-prometheus-stack Grafana sidecar configured with `searchNamespace: ALL`).
 │   └── nacos-config/user-api.yaml  reference copy of the Nacos config document
 ├── scripts/                     deploy.sh, smoke-test.sh, traffic.sh
 ├── sql/init.sql                 database, table and seed data
+├── docs/IMPLEMENTATION-GUIDE.md verified approach, pitfalls, runbook
 └── Makefile
 ```
 
