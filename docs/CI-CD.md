@@ -21,7 +21,7 @@ Only `main` is deployed; feature branches run **Test** and **Build image** only.
 | Checkout | `checkout scm` | Pipeline is defined in SCM (`Jenkinsfile` at repo root). |
 | Test | `cd app && go vet ./... && go test ./... -count=1 -v` | Uses the Go 1.26 toolchain in the Jenkins image. |
 | Build image | `docker build --build-arg VERSION=1.0.<N> -t user-api:1.0.<N> app`, `minikube image load ... --overwrite` | Every build gets an immutable tag `1.0.<BUILD_NUMBER>`. |
-| Deploy | `scripts/deploy.sh api` with `APP_IMAGE=user-api:1.0.<N>` | Runs only on `main`. `DB_PASSWORD` comes from the Jenkins credential `db-password` via `withCredentials` and is passed to Helm as `--set image.tag` + `config.database.password`. |
+| Deploy | `scripts/deploy.sh api` with `APP_IMAGE=user-api:1.0.<N>` | Runs only on `main`. `DB_PASSWORD` comes from the Jenkins credential `db-password` via `withCredentials` and is passed to Helm as `--set image.tag` + `config.database.password`. Waits for the rollout, old pods to terminate and NodePort endpoints to converge before the smoke stage. |
 | Smoke test | `scripts/smoke-test.sh` | Runs only on `main`; verifies CRUD, Nacos config/discovery, Prometheus and Grafana. |
 
 `scripts/deploy.sh` now derives `image.repository` / `image.tag` from `APP_IMAGE`, so the default
