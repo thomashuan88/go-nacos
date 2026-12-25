@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "user-api.fullname" . }}-nacos-config
+  labels:
+    {{- include "user-api.labels" . | nindent 4 }}
+  annotations:
+    # Created before the Nacos config publish Job (pre-install hook weight -5).
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-10"
+    "helm.sh/hook-delete-policy": before-hook-creation
+data:
+  # Template published to Nacos by the hook Job. __DB_PASSWORD__ is replaced
+  # at Job runtime from the Secret; all other values are rendered by Helm.
+  user-api.yaml.tmpl: |
+    server:
+      port: {{ .Values.config.server.port }}
+      read_timeout_seconds: {{ .Values.config.server.read_timeout_seconds }}
+      write_timeout_seconds: {{ .Values.config.server.write_timeout_seconds }}
+    database:
+      host: {{ .Values.config.database.host }}
+      port: {{ .Values.config.database.port }}
+      user: {{ .Values.config.database.user }}
+      password: "__DB_PASSWORD__"
+      name: {{ .Values.config.database.name }}
+      sslmode: {{ .Values.config.database.sslmode }}
+      max_conns: {{ .Values.config.database.max_conns }}
+    features:
+      read_only: {{ .Values.config.features.read_only }}

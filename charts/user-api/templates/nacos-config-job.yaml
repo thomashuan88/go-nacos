@@ -1,0 +1,118 @@
+{{- if .Values.nacos.configPublish.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "user-api.fullname" . }}-nacos-config
+  labels:
+    {{- include "user-api.labels" . | nindent 4 }}
+    app.kubernetes.io/component: nacos-config-publisher
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-5"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: {{ .Values.nacos.configPublish.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.nacos.configPublish.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "user-api.labels" . | nindent 8 }}
+        app.kubernetes.io/component: nacos-config-publisher
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # curlimages/curl runs as the non-numeric user curl_user; pin the
+        # numeric UID/GID (100:101) so kubelet can verify runAsNonRoot.
+        runAsUser: 100
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: publish-config
+          image: {{ .Values.nacos.configPublish.image }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: NACOS_SERVER
+              value: {{ .Values.nacos.server | quote }}
+            - name: NACOS_NAMESPACE
+              value: {{ .Values.nacos.namespace | quote }}
+            - name: NACOS_GROUP
+              value: {{ .Values.nacos.group | quote }}
+            - name: NACOS_DATA_ID
+              value: {{ .Values.nacos.dataId | quote }}
+            - name: NACOS_USERNAME
+              value: {{ .Values.nacos.username | quote }}
+            - name: NACOS_PASSWORD
+              value: {{ .Values.nacos.password | quote }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "user-api.fullname" . }}-db
+                  key: password
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              BASE="http://${NACOS_SERVER}"
+              echo "Waiting for Nacos at ${BASE} ..."
+              i=0
+              until curl -fsS -m 5 "${BASE}/nacos/v1/console/health/readiness" >/dev/null 2>&1; do
+                i=$((i + 1))
+                if [ "$i" -ge 60 ]; then
+                  echo "Nacos did not become ready in time"
+                  exit 1
+                fi
+                sleep 3
+              done
+
+              AUTH_SUFFIX=""
+              if [ -n "${NACOS_USERNAME}" ]; then
+                TOKEN=$(curl -fsS -m 5 -X POST "${BASE}/nacos/v1/auth/users/login" \
+                  --data-urlencode "username=${NACOS_USERNAME}" \
+                  --data-urlencode "password=${NACOS_PASSWORD}" \
+                  | sed -n 's/.*"accessToken":"\([^"]*\)".*/\1/p')
+                if [ -z "${TOKEN}" ]; then
+                  echo "Nacos login failed"
+                  exit 1
+                fi
+                AUTH_SUFFIX="?accessToken=${TOKEN}"
+              fi
+
+              sed "s|__DB_PASSWORD__|${DB_PASSWORD}|g" /config/user-api.yaml.tmpl > /tmp/user-api.yaml
+
+              publish() {
+                curl -fsS -m 10 -X POST "${BASE}/nacos/v1/cs/configs${AUTH_SUFFIX}" \
+                  --data-urlencode "dataId=${NACOS_DATA_ID}" \
+                  --data-urlencode "group=${NACOS_GROUP}" \
+                  --data-urlencode "type=yaml" \
+                  --data-urlencode "content@/tmp/user-api.yaml" \
+                  "$@"
+              }
+
+              if [ -n "${NACOS_NAMESPACE}" ]; then
+                publish --data-urlencode "tenant=${NACOS_NAMESPACE}"
+              else
+                publish
+              fi
+              echo
+              echo "Published Nacos config ${NACOS_GROUP}/${NACOS_DATA_ID} to ${NACOS_SERVER}"
+          volumeMounts:
+            - name: config-template
+              mountPath: /config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config-template
+          configMap:
+            name: {{ include "user-api.fullname" . }}-nacos-config
+        - name: tmp
+          emptyDir: {}
+{{- end }}

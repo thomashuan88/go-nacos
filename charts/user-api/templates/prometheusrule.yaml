@@ -1,0 +1,45 @@
+{{- if .Values.monitoring.prometheusRule.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "user-api.fullname" . }}
+  labels:
+    {{- include "user-api.labels" . | nindent 4 }}
+    {{- with .Values.monitoring.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: user-api.rules
+      rules:
+        - alert: UserApiDown
+          expr: up{job="user-api"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "user-api target is down"
+            description: "Prometheus has been unable to scrape a user-api instance for more than 1 minute."
+
+        - alert: UserApiHighErrorRate
+          expr: |
+            sum(rate(user_api_http_requests_total{status=~"5.."}[5m]))
+              / clamp_min(sum(rate(user_api_http_requests_total[5m])), 1e-9) > 0.05
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "user-api 5xx error rate is above 5%"
+            description: "More than 5% of user-api HTTP requests have returned 5xx responses over the last 5 minutes."
+
+        - alert: UserApiHighLatencyP95
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(user_api_http_request_duration_seconds_bucket[5m]))) > 0.5
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "user-api p95 latency is above 500ms"
+            description: "The 95th percentile latency of user-api HTTP requests has been above 500ms for 5 minutes."
+{{- end }}

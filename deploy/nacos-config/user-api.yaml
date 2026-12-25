@@ -1,0 +1,24 @@
+# Application configuration stored in Nacos:
+#   dataId: user-api.yaml
+#   group:  DEFAULT_GROUP
+#   namespace: public
+# The Go API reads this on startup and subscribes to changes
+# (features.read_only is hot-reloadable; server/database need a restart).
+server:
+  port: 8080
+  read_timeout_seconds: 10
+  write_timeout_seconds: 15
+
+database:
+  # host.minikube.internal is the host machine as seen from pods in minikube.
+  # PostgreSQL runs in Docker on the host and publishes 5432 on 0.0.0.0.
+  host: host.minikube.internal
+  port: 5432
+  user: postgres
+  password: "change-me"
+  name: userdb
+  sslmode: disable
+  max_conns: 10
+
+features:
+  read_only: false

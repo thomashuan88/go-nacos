@@ -1,0 +1,15 @@
+{{- if .Values.monitoring.grafanaDashboard.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "user-api.fullname" . }}-grafana-dashboard
+  labels:
+    {{- include "user-api.labels" . | nindent 4 }}
+    {{ .Values.monitoring.grafanaDashboard.label }}: {{ .Values.monitoring.grafanaDashboard.labelValue | quote }}
+    {{- with .Values.monitoring.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+data:
+  user-api-dashboard.json: |-
+{{ .Files.Get "files/user-api-dashboard.json" | indent 4 }}
+{{- end }}

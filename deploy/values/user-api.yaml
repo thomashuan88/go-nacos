@@ -1,0 +1,57 @@
+# Deployment values for charts/user-api.
+# The chart defaults already target minikube; this file pins the settings that
+# are specific to this demo environment.
+
+image:
+  repository: user-api
+  tag: "1.0.0"
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+
+service:
+  type: NodePort
+  port: 8080
+  nodePort: 30080
+
+nacos:
+  server: nacos-cs.nacos.svc.cluster.local:8848
+  namespace: ""
+  group: DEFAULT_GROUP
+  dataId: user-api.yaml
+  serviceName: user-api
+  serviceGroup: DEFAULT_GROUP
+  clusterName: DEFAULT
+  registerService: true
+  configPublish:
+    enabled: true
+
+# This config is published to Nacos (dataId=user-api.yaml, group=DEFAULT_GROUP)
+# by the Helm pre-install/pre-upgrade hook Job, and read by the API at startup.
+config:
+  server:
+    port: 8080
+    read_timeout_seconds: 10
+    write_timeout_seconds: 15
+  database:
+    # host.minikube.internal resolves to the host from inside minikube pods;
+    # PostgreSQL runs in Docker on the host with 0.0.0.0:5432 published.
+    host: host.minikube.internal
+    port: 5432
+    user: postgres
+    password: "change-me"
+    name: userdb
+    sslmode: disable
+    max_conns: 10
+  features:
+    read_only: false
+
+monitoring:
+  labels:
+    release: monitoring
+  serviceMonitor:
+    enabled: true
+  prometheusRule:
+    enabled: true
+  grafanaDashboard:
+    enabled: true

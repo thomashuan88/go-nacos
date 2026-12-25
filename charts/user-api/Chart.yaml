@@ -1,0 +1,6 @@
+apiVersion: v2
+name: user-api
+description: Go demo user API with Nacos config/discovery and Prometheus monitoring
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

@@ -1,0 +1,17 @@
+user-api has been deployed to namespace {{ .Release.Namespace }}.
+
+Nacos config:
+  dataId={{ .Values.nacos.dataId }} group={{ .Values.nacos.group }} (published by the Helm hook Job)
+
+Access the API (NodePort):
+  export NODE_IP=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[0].address}')
+  curl http://$NODE_IP:{{ .Values.service.nodePort }}/
+  curl http://$NODE_IP:{{ .Values.service.nodePort }}/api/v1/users
+  curl http://$NODE_IP:{{ .Values.service.nodePort }}/metrics
+
+Or port-forward:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "user-api.fullname" . }} 8080:{{ .Values.service.port }}
+
+Prometheus targets (ServiceMonitor enabled={{ .Values.monitoring.serviceMonitor.enabled }}):
+  kubectl -n monitoring get servicemonitor,prometheusrule | grep user-api
+  Grafana dashboard "User API" is loaded via the ConfigMap label {{ .Values.monitoring.grafanaDashboard.label }}={{ .Values.monitoring.grafanaDashboard.labelValue }}.

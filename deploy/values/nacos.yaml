@@ -1,0 +1,42 @@
+# Nacos values for the official nacos-k8s Helm chart (charts/nacos).
+# Nacos 2.5.5 is used so the config/naming protocol matches nacos-sdk-go v2.3.6.
+global:
+  mode: standalone
+
+nacos:
+  image:
+    repository: nacos/nacos-server
+    tag: v2.5.5
+    pullPolicy: IfNotPresent
+  replicaCount: 1
+  storage:
+    type: embedded
+  probe:
+    startupDelaySeconds: 60
+  extraEnv:
+    - name: JVM_XMS
+      value: 512m
+    - name: JVM_XMX
+      value: 1024m
+    - name: JVM_XMN
+      value: 256m
+    # Local demo only: Nacos 2.x client console/API auth is off by default.
+    # Set to "true" and configure NACOS_AUTH_TOKEN / identity in production.
+    - name: NACOS_AUTH_ENABLE
+      value: "false"
+
+persistence:
+  enabled: false
+
+service:
+  type: NodePort
+  port: 8848
+  nodePort: 30000
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 768Mi
+  limits:
+    cpu: "1"
+    memory: 1536Mi

@@ -1,0 +1,8 @@
+# Go build artifacts / local test binaries
+app/user-api
+*.test
+*.out
+
+# Local Helm / temp files
+*.tgz
+.DS_Store
