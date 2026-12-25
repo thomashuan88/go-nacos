@@ -438,6 +438,7 @@ make smoke
 ├── README.md                          User-facing overview, API docs, monitoring, troubleshooting
 ├── .env.example                       Template for local secrets; .env itself is gitignored
 ├── docs/IMPLEMENTATION-GUIDE.md       This file: verified approach + pitfalls + runbook
+├── docs/SECRET-MASKING-RECORD.md      Password masking + git history scrub record
 ├── Makefile                           make deploy / urls / test-go / smoke / traffic / clean
 ├── sql/init.sql                       DB, users table, seed rows (idempotent)
 ├── scripts/

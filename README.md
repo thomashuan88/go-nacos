@@ -90,6 +90,7 @@ kube-prometheus-stack Grafana sidecar configured with `searchNamespace: ALL`).
 > during the build: [`docs/IMPLEMENTATION-GUIDE.md`](docs/IMPLEMENTATION-GUIDE.md).
 > Node capacity check runbook and current baseline: [`docs/RESOURCE-CAPACITY-CHECK.md`](docs/RESOURCE-CAPACITY-CHECK.md)
 > (`make check-resources`).
+> Secret masking and git-history scrub record: [`docs/SECRET-MASKING-RECORD.md`](docs/SECRET-MASKING-RECORD.md).
 
 ## Repository layout
 
@@ -119,6 +120,7 @@ kube-prometheus-stack Grafana sidecar configured with `searchNamespace: ALL`).
 ├── sql/init.sql                 database, table and seed data
 ├── docs/IMPLEMENTATION-GUIDE.md verified approach, pitfalls, runbook
 ├── docs/RESOURCE-CAPACITY-CHECK.md how to check node CPU/memory/disk capacity
+├── docs/SECRET-MASKING-RECORD.md  password masking + git history scrub + rotation steps
 └── Makefile
 ```
 
