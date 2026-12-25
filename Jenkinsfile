@@ -53,7 +53,10 @@ pipeline {
 
         stage('Deploy') {
             when {
-                branch 'main'
+                expression {
+                    def branch = env.BRANCH_NAME ?: env.GIT_BRANCH ?: 'main'
+                    return branch == 'main' || branch == 'origin/main'
+                }
             }
             steps {
                 withCredentials([string(credentialsId: 'db-password', variable: 'DB_PASSWORD')]) {
@@ -68,7 +71,10 @@ pipeline {
 
         stage('Smoke test') {
             when {
-                branch 'main'
+                expression {
+                    def branch = env.BRANCH_NAME ?: env.GIT_BRANCH ?: 'main'
+                    return branch == 'main' || branch == 'origin/main'
+                }
             }
             steps {
                 sh './scripts/smoke-test.sh'
