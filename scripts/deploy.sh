@@ -89,6 +89,33 @@ deploy_api() {
     --set "image.tag=${image_tag}" \
     --timeout 5m
   kubectl -n user-api rollout status deploy/user-api --timeout=300s
+  wait_for_api_convergence
+}
+
+# After a rolling update the Deployment is complete before the old pods have
+# finished terminating, and kube-proxy needs a moment to drop their NodePort
+# endpoints. Waiting here avoids transient connection timeouts in smoke tests.
+wait_for_api_convergence() {
+  local desired pods ready terminating
+  desired="$(kubectl -n user-api get deploy user-api -o jsonpath='{.spec.replicas}')"
+  log "Waiting for ${desired} ready user-api pod(s) and old pods to terminate..."
+  for _ in $(seq 1 120); do
+    pods="$(kubectl -n user-api get pods -l app.kubernetes.io/name=user-api \
+      --field-selector=status.phase=Running --no-headers 2>/dev/null || true)"
+    ready="$(printf '%s\n' "$pods" | awk '
+      $3 == "Running" && $2 ~ /^[0-9]+\/[0-9]+$/ { split($2, a, "/"); if (a[1] == a[2]) c++ }
+      END { print c + 0 }')"
+    terminating="$(printf '%s\n' "$pods" | grep -c 'Terminating' || true)"
+    if [ "$ready" -ge "${desired:-1}" ] && [ "$terminating" -eq 0 ]; then
+      break
+    fi
+    sleep 1
+  done
+  if [ "$ready" -lt "${desired:-1}" ] || [ "$terminating" -ne 0 ]; then
+    log "WARNING: user-api pods did not fully converge (ready=${ready}, terminating=${terminating}, desired=${desired})"
+  fi
+  # Let kube-proxy/NodePort iptables catch up with the removed pod endpoints.
+  sleep 3
 }
 
 print_urls() {
