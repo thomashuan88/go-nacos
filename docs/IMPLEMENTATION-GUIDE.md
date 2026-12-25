@@ -423,6 +423,7 @@ make smoke
 | Grafana container | `kubectl -n monitoring logs deploy/monitoring-grafana -c grafana --tail=50` |
 | DB rows | `docker exec postgres psql -U postgres -d userdb -c 'select * from users;'` |
 | Pod from host network | `kubectl -n user-api run pgtest --rm -it --image=busybox:1.36 --restart=Never -- nc -zv host.minikube.internal 5432` |
+| Node CPU/memory capacity | `./scripts/check-resources.sh` — see [`RESOURCE-CAPACITY-CHECK.md`](RESOURCE-CAPACITY-CHECK.md) |
 
 ---
 

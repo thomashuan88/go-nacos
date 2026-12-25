@@ -82,6 +82,8 @@ kube-prometheus-stack Grafana sidecar configured with `searchNamespace: ALL`).
 
 > Full implementation record, verified decisions, exact command order and every pitfall fixed
 > during the build: [`docs/IMPLEMENTATION-GUIDE.md`](docs/IMPLEMENTATION-GUIDE.md).
+> Node capacity check runbook and current baseline: [`docs/RESOURCE-CAPACITY-CHECK.md`](docs/RESOURCE-CAPACITY-CHECK.md)
+> (`make check-resources`).
 
 ## Repository layout
 
@@ -110,6 +112,7 @@ kube-prometheus-stack Grafana sidecar configured with `searchNamespace: ALL`).
 ├── scripts/                     deploy.sh, smoke-test.sh, traffic.sh
 ├── sql/init.sql                 database, table and seed data
 ├── docs/IMPLEMENTATION-GUIDE.md verified approach, pitfalls, runbook
+├── docs/RESOURCE-CAPACITY-CHECK.md how to check node CPU/memory/disk capacity
 └── Makefile
 ```
 

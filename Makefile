@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 GO ?= go
 APP_IMAGE ?= user-api:1.0.0
 
-.PHONY: help deploy db-init build-image deploy-nacos deploy-monitoring deploy-api urls test test-go smoke traffic clean
+.PHONY: help deploy db-init build-image deploy-nacos deploy-monitoring deploy-api urls test test-go smoke traffic check-resources clean
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -36,6 +36,9 @@ smoke: ## Run the end-to-end smoke test
 
 traffic: ## Generate demo traffic for Grafana (DURATION=60)
 	./scripts/traffic.sh $(DURATION)
+
+check-resources: ## Check whether the minikube nodes have enough CPU/memory/disk
+	./scripts/check-resources.sh
 
 test: test-go smoke ## Run unit tests and smoke test
 
