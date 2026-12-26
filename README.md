@@ -93,6 +93,8 @@ kube-prometheus-stack Grafana sidecar configured with `searchNamespace: ALL`).
 > Node capacity check runbook and current baseline: [`docs/RESOURCE-CAPACITY-CHECK.md`](docs/RESOURCE-CAPACITY-CHECK.md)
 > (`make check-resources`).
 > Secret masking and git-history scrub record: [`docs/SECRET-MASKING-RECORD.md`](docs/SECRET-MASKING-RECORD.md).
+> Closing all services (keeping minikube + Postgres) and restarting: [`docs/SHUTDOWN-AND-RESTART.md`](docs/SHUTDOWN-AND-RESTART.md)
+> (`make shutdown`).
 
 ## Repository layout
 
@@ -118,7 +120,7 @@ kube-prometheus-stack Grafana sidecar configured with `searchNamespace: ALL`).
 │   ├── values/monitoring.yaml   kube-prometheus-stack values
 │   ├── values/user-api.yaml     API release values (incl. the config published to Nacos)
 │   └── nacos-config/user-api.yaml  reference copy of the Nacos config (password placeholder)
-├── scripts/                     deploy.sh, smoke-test.sh, traffic.sh, toggle-readonly.sh, check-resources.sh
+├── scripts/                     deploy.sh, shutdown.sh, smoke-test.sh, traffic.sh, toggle-readonly.sh, check-resources.sh
 ├── sql/init.sql                 database, table and seed data
 ├── Jenkinsfile                  CI/CD pipeline: test -> build image -> Helm deploy -> smoke test
 ├── ci/jenkins/
@@ -129,6 +131,7 @@ kube-prometheus-stack Grafana sidecar configured with `searchNamespace: ALL`).
 ├── docs/RESOURCE-CAPACITY-CHECK.md how to check node CPU/memory/disk capacity
 ├── docs/CI-CD.md                Jenkins pipeline setup, triggers and troubleshooting
 ├── docs/SECRET-MASKING-RECORD.md  password masking + git history scrub + rotation steps
+├── docs/SHUTDOWN-AND-RESTART.md   steps to stop all services (keep minikube + Postgres) and restart
 └── Makefile
 ```
 

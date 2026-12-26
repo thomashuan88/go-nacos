@@ -439,6 +439,7 @@ make smoke
 ├── .env.example                       Template for local secrets; .env itself is gitignored
 ├── docs/IMPLEMENTATION-GUIDE.md       This file: verified approach + pitfalls + runbook
 ├── docs/SECRET-MASKING-RECORD.md      Password masking + git history scrub record
+├── docs/SHUTDOWN-AND-RESTART.md       Close all services (keep minikube + Postgres) and restart
 ├── Makefile                           make deploy / urls / test-go / smoke / traffic / clean
 ├── sql/init.sql                       DB, users table, seed rows (idempotent)
 ├── scripts/
@@ -446,6 +447,7 @@ make smoke
 │   ├── smoke-test.sh                  End-to-end verification incl. Prometheus + Grafana APIs
 │   ├── traffic.sh                     Curl loop for dashboard data
 │   ├── toggle-readonly.sh             Toggle features.read_only in Nacos config safely
+│   ├── shutdown.sh                    Stop Helm releases/namespaces, keep minikube + Postgres
 │   └── check-resources.sh             Node CPU/memory/disk capacity check
 ├── deploy/
 │   ├── values/nacos.yaml              Nacos v2.5.5, standalone, embedded, NodePort 30000, JVM opts

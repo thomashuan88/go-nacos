@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 GO ?= go
 APP_IMAGE ?= user-api:1.0.0
 
-.PHONY: help deploy db-init build-image deploy-nacos deploy-monitoring deploy-api urls test test-go smoke traffic check-resources clean
+.PHONY: help deploy db-init build-image deploy-nacos deploy-monitoring deploy-api urls test test-go smoke traffic check-resources shutdown clean
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -41,6 +41,9 @@ check-resources: ## Check whether the minikube nodes have enough CPU/memory/disk
 	./scripts/check-resources.sh
 
 test: test-go smoke ## Run unit tests and smoke test
+
+shutdown: ## Stop all app services/namespaces but keep minikube and Docker Postgres running
+	./scripts/shutdown.sh
 
 clean: ## Uninstall Helm releases and delete their namespaces (keeps the Docker database)
 	-helm uninstall user-api -n user-api
